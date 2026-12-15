@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#f7f4f0">
+<title>ルモア 棚卸し</title>
+<style>
+  :root{
+    --bg:#f7f4f0; --card:#fff; --ink:#2b2622; --sub:#8a8078; --line:#e8e1d9;
+    --accent:#b0715a; --accent-dark:#96593f; --accent-soft:#f4e6df; --ok:#3f8a62; --warn:#c0392b;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;font-size:16px;
+    padding-bottom:calc(120px + env(safe-area-inset-bottom))}
+  button{font-family:inherit;cursor:pointer;touch-action:manipulation}
+  button:active:not(:disabled){transform:scale(.97)}
+  header{position:sticky;top:0;z-index:10;background:var(--bg);padding:calc(10px + env(safe-area-inset-top)) 14px 0}
+  .top{display:flex;align-items:center;gap:8px}
+  h1{font-size:18px;margin:0;flex:1;white-space:nowrap}
+  select{font-size:15px;padding:7px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+  .tabs{display:flex;margin-top:10px;border-bottom:1px solid var(--line)}
+  .tab{flex:1;border:none;background:none;padding:11px 4px;font-size:15px;color:var(--sub);border-bottom:3px solid transparent;font-weight:700}
+  .tab.on{color:var(--accent);border-color:var(--accent)}
+  .sync{font-size:11px;color:var(--sub);text-align:right;padding:4px 0 0;min-height:18px}
+  main{padding:8px 14px}
+  .notice{background:#fff7e6;border:1px solid #f0d9a8;border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:10px;line-height:1.5}
+  .notice.err{background:#fdecea;border-color:#f3c1bb;color:var(--warn)}
+  .card{background:var(--card);border-radius:14px;margin-bottom:14px;box-shadow:0 1px 2px rgba(0,0,0,.05);overflow:hidden}
+  .card-h{display:flex;align-items:baseline;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--line)}
+  .card-h b{font-size:17px}
+  .card-h span{font-size:13px;color:var(--sub)}
+  .colhead{display:grid;grid-template-columns:62px 1fr 1fr 70px;gap:8px;padding:8px 14px 0;font-size:11px;color:var(--sub);text-align:center}
+  .grp{padding:12px 14px 2px;font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.05em}
+  .row{display:grid;grid-template-columns:62px 1fr 1fr 70px;gap:8px;align-items:center;padding:8px 14px}
+  .row+.row{border-top:1px dashed var(--line)}
+  .chip{background:var(--accent-soft);color:var(--accent);font-weight:700;border-radius:8px;text-align:center;padding:10px 2px;font-size:15px}
+  .field{position:relative}
+  .field input{width:100%;font-size:20px;font-weight:600;text-align:right;padding:9px 30px 9px 8px;
+    border:1.5px solid var(--line);border-radius:10px;background:#fcfbfa;color:var(--ink);outline:none;-webkit-appearance:none}
+  .field input:focus{border-color:var(--accent);background:#fff}
+  .field input.filled{background:#fff;border-color:#d9c3b8}
+  .field small{position:absolute;right:8px;top:50%;transform:translateY(-50%);font-size:12px;color:var(--sub);pointer-events:none}
+  .sum{text-align:right;font-size:12px;color:var(--sub);line-height:1.25}
+  .sum b{display:block;font-size:15px;color:var(--ink)}
+  .noprice{color:var(--warn);font-size:11px}
+  .card-f{border-top:1px solid var(--line);padding:4px 8px}
+  .editlink{width:100%;border:none;background:none;color:var(--accent);font-size:14px;font-weight:700;padding:10px}
+  .bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);
+    padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:10px;z-index:20}
+  .bar .tot{flex:1;font-size:12px;color:var(--sub);line-height:1.4}
+  .bar .tot b{font-size:16px;color:var(--ink)}
+  .status{font-size:11px;color:var(--sub)}
+  .status.err{color:var(--warn)}
+  .status.ok::before{content:"✓ ";color:var(--ok);font-weight:700}
+  .btn{border:none;background:var(--accent);color:#fff;font-size:16px;font-weight:700;padding:14px 20px;border-radius:12px;min-width:116px}
+  .btn:active:not(:disabled){background:var(--accent-dark)}
+  .btn:disabled{opacity:.55}
+  .btn.ghost{background:#fff;color:var(--accent);border:1.5px solid var(--accent)}
+  .btn.full{width:100%}
+  .res-line{display:flex;justify-content:space-between;padding:8px 14px;font-size:14px}
+  .res-line+.res-line{border-top:1px dashed var(--line)}
+  .res-line .r{text-align:right}
+  .big{padding:16px 14px;font-size:15px}
+  .big .n{font-size:26px;font-weight:800;margin:2px 0}
+  .meta{font-size:12px;color:var(--sub);padding:0 2px 12px;line-height:1.5}
+  .set-prod{padding:12px 14px}
+  .set-prod+.set-prod{border-top:1px solid var(--line)}
+  .set-title{font-weight:700;display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+  .set-title span{display:flex;gap:4px}
+  .mini{border:1px solid var(--line);background:#fff;color:var(--ink);font-size:12px;border-radius:8px;padding:5px 9px}
+  .sgrp{font-size:12px;color:var(--sub);margin:10px 0 5px}
+  .chips{display:flex;flex-wrap:wrap;gap:7px}
+  .tog{border:1.5px solid var(--line);background:#fff;color:var(--sub);border-radius:999px;padding:8px 13px;font-size:15px;min-width:56px}
+  .tog.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+  .tog.on::before{content:"✓ ";font-size:12px}
+  .empty{color:var(--sub);text-align:center;padding:30px 10px;font-size:14px;line-height:1.7}
+  .loading{text-align:center;padding:60px 10px;color:var(--sub)}
+  .hidden{display:none!important}
+  /* モーダル */
+  .overlay{position:fixed;inset:0;background:rgba(43,38,34,.45);z-index:50;display:flex;align-items:center;justify-content:center;padding:24px}
+  .dialog{background:#fff;border-radius:16px;padding:22px 20px 18px;width:100%;max-width:360px;text-align:center}
+  .dialog h3{margin:0 0 8px;font-size:18px}
+  .dialog p{margin:0 0 18px;font-size:14px;color:var(--sub);line-height:1.6;white-space:pre-line}
+  .dialog .btns{display:flex;gap:10px}
+  .dialog .btns .btn{flex:1;min-width:0}
+  .spinner{width:42px;height:42px;border:4px solid var(--accent-soft);border-top-color:var(--accent);border-radius:50%;margin:6px auto 14px;animation:spin .8s linear infinite}
+  .check{width:58px;height:58px;border-radius:50%;background:var(--ok);color:#fff;font-size:32px;line-height:58px;margin:0 auto 12px;animation:pop .25s ease-out}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes pop{from{transform:scale(.5);opacity:0}to{transform:scale(1);opacity:1}}
+  .toast{position:fixed;left:50%;bottom:calc(100px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;
+    padding:11px 18px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;z-index:60;pointer-events:none;white-space:nowrap}
+  .toast.show{opacity:.94}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>ルモア 棚卸し</h1>
+    <select id="month" aria-label="対象月"></select>
+  </div>
+  <div class="tabs" id="tabs">
+    <button class="tab on" data-tab="input">入力</button>
+    <button class="tab" data-tab="result">結果</button>
+    <button class="tab" data-tab="settings">表示する色</button>
+  </div>
+  <div class="sync" id="sync"></div>
+</header>
+
+<main id="main"><div class="loading">読み込み中…</div></main>
+
+<div class="bar" id="bar">
+  <div class="tot">合計 <b id="totPieces">0本</b>　<b id="totAmount">¥0</b><span style="font-size:11px">（税抜）</span>
+    <div class="status" id="status"></div></div>
+  <button class="btn" id="btnSave">確定する</button>
+</div>
+<div id="modal"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===== 設定：GASをウェブアプリとしてデプロイしたURLを貼る ===== */
+const API_URL = 'https://script.google.com/macros/s/XXXXXXXXXXXX/exec';
+
+const CAT_PULL = 'プルエクステ';
+const PER_BAG = 100;
+const CACHE_KEY = 'lumore_inv_cache_v2';
+const S = { master: [], prices: null, priceError: '', values: {}, savedAt: '', hasDraft: false, tab: 'input', month: '', vis: null, focusProd: null };
+const Q = { pending: {}, timer: null, sending: false };
+
+/* ---------- API ---------- */
+async function api(method, params, body){
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), 30000);
+  try {
+    const url = method === 'GET' ? API_URL + '?' + new URLSearchParams(params) : API_URL;
+    const res = await fetch(url, method === 'GET' ? { signal: ctrl.signal } :
+      { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal: ctrl.signal });
+    const j = await res.json();
+    if (!j.ok) throw new Error(j.error || 'エラーが発生しました');
+    return j.data;
+  } catch (e) {
+    if (e.name === 'AbortError') throw new Error('通信に時間がかかっています。電波の良い場所でもう一度お試しください');
+    if (e instanceof TypeError) throw new Error('通信できませんでした。電波の良い場所でもう一度お試しください');
+    throw e;
+  } finally { clearTimeout(t); }
+}
+
+/* ---------- 起動：前回の内容をすぐ表示 → 裏で最新を取得 ---------- */
+(function init(){
+  const sel = document.getElementById('month');
+  const now = new Date();
+  const base = new Date(now.getFullYear(), now.getMonth() - (now.getDate() <= 10 ? 1 : 0), 1); // 月初10日までは前月分を初期表示
+  for (let i = -1; i <= 3; i++) {
+    const d = new Date(base.getFullYear(), base.getMonth() - i, 1);
+    const v = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    const o = new Option(d.getFullYear() + '年' + (d.getMonth() + 1) + '月末', v);
+    if (i === 0) o.selected = true;
+    sel.add(o);
+  }
+  S.month = sel.value;
+  sel.addEventListener('change', onMonthChange);
+  document.getElementById('tabs').addEventListener('click', e => { const t = e.target.closest('.tab'); if (t) setTab(t.dataset.tab); });
+  document.getElementById('btnSave').addEventListener('click', askConfirm);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') beaconDraft(); });
+  window.addEventListener('pagehide', beaconDraft);
+
+  const c = readCache();
+  if (c) {
+    S.master = c.master || []; S.prices = c.prices || null;
+    if (c.month && c.month.key === S.month) applyMonth(c.month.data, true);
+    render();
+    setSync('最新の内容を確認中…');
+  }
+  refresh(true);
+})();
+
+async function refresh(isInit){
+  try {
+    const d = await api('GET', { action: 'init', month: S.month });
+    S.master = d.master; S.prices = d.prices; S.priceError = d.priceError;
+    applyMonth(d.month);
+    writeCache(d.month);
+    setSync('');
+    if (S.tab !== 'settings' || isInit) render(); else updateTotals();
+  } catch (e) {
+    if (S.master.length) { setSync('最新の内容を取得できませんでした（前回の内容を表示中）', true); }
+    else document.getElementById('main').innerHTML = '<div class="notice err">読み込みに失敗しました。<br>' + esc(e.message) +
+      '</div><button class="btn full" onclick="location.reload()">もう一度読み込む</button>';
+  }
+}
+
+async function onMonthChange(e){
+  flushDraft();
+  S.month = e.target.value;
+  S.values = {};
+  render();
+  setSync('読み込み中…');
+  try { const r = await api('GET', { action: 'month', month: S.month }); applyMonth(r); setSync(''); render(); }
+  catch (err) { setSync('読み込めませんでした：' + err.message, true); }
+}
+
+/** サーバーの値を反映。まだ送っていない入力は残す */
+function applyMonth(r, fromCache){
+  const keep = {};
+  Object.keys(Q.pending).forEach(id => keep[id] = S.values[id]);
+  S.values = {};
+  Object.keys(r.values || {}).forEach(id => { S.values[id] = { bags: r.values[id].bags || '', loose: r.values[id].loose || '' }; });
+  Object.assign(S.values, keep);
+  S.savedAt = r.savedAt || '';
+  S.hasDraft = !!r.hasDraft;
+  if (!fromCache && r.hasDraft && r.draftAt) setStatus('入力途中の内容を読み込みました', 'ok');
+}
+
+function readCache(){ try { return JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); } catch (e) { return null; } }
+function writeCache(monthData){
+  try {
+    const m = monthData || { values: S.values, savedAt: S.savedAt, hasDraft: S.hasDraft };
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ master: S.master, prices: S.prices, month: { key: S.month, data: m } }));
+  } catch (e) {}
+}
+
+/* ---------- 計算 ---------- */
+function priceOf(m){
+  const p = S.prices; if (!p) return null;
+  const k = norm(m.priceKey); if (!k) return null;
+  if (m.category === CAT_PULL) { const b = p.pull[k]; return b == null ? null : b + p.rate; }
+  const g = p.goods[k]; return g == null ? null : g;
+}
+function calc(m){
+  const v = S.values[m.id] || {};
+  const bags = toInt(v.bags), loose = toInt(v.loose);
+  const unit = priceOf(m);
+  if (m.category === CAT_PULL) return { pieces: bags * PER_BAG + loose, amount: unit == null ? 0 : bags * unit + loose * unit / PER_BAG, noPrice: unit == null };
+  return { pieces: loose, amount: unit == null ? 0 : loose * unit, noPrice: unit == null };
+}
+function isShown(m){ return m.show || hasValue(m.id); }
+function products(onlyShown){
+  const map = new Map();
+  S.master.filter(m => !onlyShown || isShown(m)).forEach(m => {
+    if (!map.has(m.product)) map.set(m.product, []);
+    map.get(m.product).push(m);
+  });
+  return map;
+}
+function totals(){
+  let pieces = 0, amount = 0;
+  S.master.forEach(m => { if (!isShown(m)) return; const c = calc(m); pieces += c.pieces; amount += c.amount; });
+  return { pieces, amount };
+}
+
+/* ---------- 描画 ---------- */
+function setTab(t, prod){
+  if (S.tab === 'settings' && t !== 'settings') flushVisibility();
+  S.tab = t; S.focusProd = prod || null;
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  render();
+  if (prod) { const el = document.getElementById('set-' + prod); if (el) { el.scrollIntoView({ block: 'start' }); window.scrollBy(0, -120); return; } }
+  window.scrollTo(0, 0);
+}
+
+function render(){
+  const main = document.getElementById('main');
+  document.getElementById('bar').classList.toggle('hidden', S.tab === 'settings');
+  let html = '';
+  if (S.priceError) html += '<div class="notice err">価格表を読み込めませんでした。本数の入力はできますが、金額は表示されません。<br>' + esc(S.priceError) + '</div>';
+  if (S.tab === 'input') {
+    if (S.hasDraft) html += '<div class="meta">入力した内容は自動で保存されています。数え終わったら「確定する」を押してください。' + (S.savedAt ? '（' + esc(S.savedAt) + ' に一度確定済み）' : '') + '</div>';
+    else if (S.savedAt) html += '<div class="meta">この月は ' + esc(S.savedAt) + ' に確定済みです。直して「確定する」を押すと上書きされます。</div>';
+    html += renderInput();
+  } else if (S.tab === 'result') html += renderResult();
+  else html += renderSettings();
+  main.innerHTML = html;
+  bindInputs();
+  updateTotals();
+}
+
+function renderInput(){
+  const g = products(true);
+  if (!S.master.length) return '<div class="loading">読み込み中…</div>';
+  if (!g.size) return '<div class="empty">入力する色がありません。<br>上の「表示する色」から選んでください。</div>';
+  let h = '';
+  g.forEach((items, prod) => {
+    h += '<div class="card"><div class="card-h"><b>' + esc(prod) + '</b><span data-sub="' + esc(prod) + '"></span></div>';
+    h += '<div class="colhead"><div>カラー</div><div>未開封（袋）</div><div>開封済み（本）</div><div>合計</div></div>';
+    let last = null;
+    const multi = new Set(items.map(m => m.group)).size > 1;
+    items.forEach(m => {
+      const v = S.values[m.id] || {};
+      if (multi && m.group !== last) { h += '<div class="grp">' + esc(m.group) + '</div>'; last = m.group; }
+      h += '<div class="row"><div class="chip">' + esc(m.color) + '</div>' +
+        field(m.id, 'bags', v.bags, '袋') + field(m.id, 'loose', v.loose, '本') +
+        '<div class="sum" data-sum="' + m.id + '"></div></div>';
+    });
+    h += '<div class="card-f"><button class="editlink" onclick="setTab(\'settings\',\'' + esc(prod) + '\')">＋ この商品の色を追加・減らす</button></div></div>';
+  });
+  return h + '<div class="meta">1袋＝100本で計算します。開封した袋は「開封済み」に残りの本数を入れてください。</div>';
+}
+
+function field(id, key, val, unit){
+  val = val == null ? '' : String(val);
+  return '<div class="field"><input type="text" inputmode="numeric" pattern="[0-9]*" enterkeyhint="next" autocomplete="off" ' +
+    'data-id="' + id + '" data-key="' + key + '" value="' + esc(val) + '" class="' + (val !== '' ? 'filled' : '') + '"><small>' + unit + '</small></div>';
+}
+
+function renderResult(){
+  const t = totals();
+  let h = '<div class="card big"><div>プルエクステ 合計</div><div class="n">' + num(t.pieces) + '本</div>' +
+    '<div>在庫金額（税抜） <b>' + yen(t.amount) + '</b></div></div>';
+  let any = false;
+  products(true).forEach((items, prod) => {
+    const rows = items.filter(m => calc(m).pieces > 0);
+    if (!rows.length) return;
+    any = true;
+    let p = 0, a = 0; rows.forEach(m => { const c = calc(m); p += c.pieces; a += c.amount; });
+    h += '<div class="card"><div class="card-h"><b>' + esc(prod) + '</b><span>' + num(p) + '本 ／ ' + yen(a) + '</span></div>';
+    rows.forEach(m => {
+      const v = S.values[m.id] || {}, c = calc(m);
+      h += '<div class="res-line"><div><b>' + esc(m.color) + '</b>　<span style="color:var(--sub);font-size:12px">' +
+        toInt(v.bags) + '袋＋' + toInt(v.loose) + '本</span></div><div class="r">' + num(c.pieces) + '本　' +
+        (c.noPrice ? '<span class="noprice">価格未設定</span>' : yen(c.amount)) + '</div></div>';
+    });
+    h += '</div>';
+  });
+  if (!any) h += '<div class="empty">まだ入力がありません。</div>';
+  if (S.prices) h += '<div class="meta">価格表 ' + esc(S.prices.updated) + ' 更新／為替チャージ ' + S.prices.rate.toLocaleString() +
+    '<br>1袋の単価＝卸価格＋為替チャージ（税抜）。確定した時点の価格で記録されます。</div>';
+  if (any) h += '<button class="btn ghost full" onclick="copyReport()">報告用テキストをコピー</button>';
+  return h;
+}
+
+/* ---------- 表示する色（スプレッドシートに保存 → どのスマホでも同じ） ---------- */
+function renderSettings(){
+  if (!S.vis) S.vis = {};
+  let h = '<div class="meta">入力画面に出す色をタップで選んでください（✓が表示中）。<br>変更は自動で保存され、どのスマホで開いても同じになります。</div><div class="card">';
+  products(false).forEach((items, prod) => {
+    h += '<div class="set-prod" id="set-' + esc(prod) + '"><div class="set-title">' + esc(prod) +
+      '<span><button class="mini" onclick="bulk(\'' + esc(prod) + '\',true)">全部表示</button>' +
+      '<button class="mini" onclick="bulk(\'' + esc(prod) + '\',false)">全部隠す</button></span></div>';
+    groupsOf(items).forEach(([g, list]) => {
+      h += '<div class="sgrp">' + esc(g) + '</div><div class="chips">' +
+        list.map(m => '<button class="tog' + (m.show ? ' on' : '') + '" onclick="toggleVis(\'' + m.id + '\')">' + esc(m.color) + '</button>').join('') + '</div>';
+    });
+    h += '</div>';
+  });
+  h += '</div><button class="btn full" onclick="setTab(\'input\')">入力画面に戻る</button>';
+  return h;
+}
+function groupsOf(items){ const mp = new Map(); items.forEach(m => { if (!mp.has(m.group)) mp.set(m.group, []); mp.get(m.group).push(m); }); return Array.from(mp.entries()); }
+function setShow(m, on){ m.show = on; S.vis[m.id] = on; }
+function toggleVis(id){ const m = S.master.find(x => x.id === id); setShow(m, !m.show); afterVisChange(); }
+function bulk(prod, on){ S.master.filter(m => m.product === prod).forEach(m => setShow(m, on)); afterVisChange(); }
+function afterVisChange(){
+  const y = window.scrollY; render(); window.scrollTo(0, y);
+  setSync('保存中…');
+  clearTimeout(S.visTimer); S.visTimer = setTimeout(flushVisibility, 800);
+}
+async function flushVisibility(){
+  clearTimeout(S.visTimer);
+  const changes = Object.keys(S.vis || {}).map(id => ({ id, show: S.vis[id] }));
+  if (!changes.length) return;
+  S.vis = {};
+  try {
+    const r = await api('POST', null, { action: 'visibility', changes });
+    S.master = r.master; writeCache(); setSync('表示する色を保存しました', false, true);
+  } catch (e) {
+    changes.forEach(c => S.vis[c.id] = c.show);
+    setSync('保存できませんでした。電波の良い場所でもう一度タップしてください', true);
+  }
+}
+
+/* ---------- 入力 ---------- */
+function bindInputs(){
+  const inputs = Array.from(document.querySelectorAll('.field input'));
+  inputs.forEach((el, i) => {
+    el.addEventListener('focus', () => setTimeout(() => el.select(), 0));
+    el.addEventListener('input', () => {
+      const clean = el.value.normalize('NFKC').replace(/[^0-9]/g, '').replace(/^0+(?=\d)/, '');
+      if (clean !== el.value) el.value = clean;
+      const id = el.dataset.id;
+      S.values[id] = S.values[id] || { bags: '', loose: '' };
+      S.values[id][el.dataset.key] = clean;
+      el.classList.toggle('filled', clean !== '');
+      queueDraft(id); updateTotals();
+    });
+    el.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); const nx = inputs[i + 1]; if (nx) nx.focus(); else el.blur(); }
+    });
+  });
+}
+
+function updateTotals(){
+  const t = totals();
+  document.getElementById('totPieces').textContent = num(t.pieces) + '本';
+  document.getElementById('totAmount').textContent = yen(t.amount);
+  document.querySelectorAll('[data-sum]').forEach(el => {
+    const m = S.master.find(x => x.id === el.dataset.sum); if (!m) return;
+    const c = calc(m);
+    el.innerHTML = '<b>' + num(c.pieces) + '本</b>' + (c.noPrice ? '<span class="noprice">価格未設定</span>' : yen(c.amount));
+  });
+  document.querySelectorAll('[data-sub]').forEach(el => {
+    let p = 0, a = 0;
+    S.master.filter(m => isShown(m) && m.product === el.dataset.sub).forEach(m => { const c = calc(m); p += c.pieces; a += c.amount; });
+    el.textContent = num(p) + '本 ／ ' + yen(a);
+  });
+}
+
+/* ---------- 下書きの自動保存（スプレッドシートの「入力中」シート） ---------- */
+function queueDraft(id){
+  Q.pending[id] = true;
+  setStatus('入力中…');
+  clearTimeout(Q.timer);
+  Q.timer = setTimeout(flushDraft, 1200);
+}
+async function flushDraft(){
+  clearTimeout(Q.timer);
+  if (Q.sending) { Q.timer = setTimeout(flushDraft, 800); return; }
+  const ids = Object.keys(Q.pending);
+  if (!ids.length) return;
+  Q.pending = {}; Q.sending = true;
+  const month = S.month;
+  const items = ids.map(id => ({ id, bags: (S.values[id] || {}).bags || '', loose: (S.values[id] || {}).loose || '' }));
+  setStatus('保存中…');
+  try {
+    const r = await api('POST', null, { action: 'draft', month, items });
+    S.hasDraft = true; writeCache({ values: S.values, savedAt: S.savedAt, hasDraft: true });
+    setStatus('自動保存済み ' + r.at, 'ok');
+  } catch (e) {
+    if (month === S.month) ids.forEach(id => Q.pending[id] = true);
+    setStatus('通信できませんでした。自動でもう一度送ります', 'err');
+    Q.timer = setTimeout(flushDraft, 5000);
+  } finally { Q.sending = false; }
+}
+/** 画面を閉じる・アプリを切り替えるときに、未送信の分だけ送っておく */
+function beaconDraft(){
+  const ids = Object.keys(Q.pending);
+  if (!ids.length || !navigator.sendBeacon) return;
+  const items = ids.map(id => ({ id, bags: (S.values[id] || {}).bags || '', loose: (S.values[id] || {}).loose || '' }));
+  const ok = navigator.sendBeacon(API_URL, new Blob([JSON.stringify({ action: 'draft', month: S.month, items })], { type: 'text/plain;charset=utf-8' }));
+  if (ok) { Q.pending = {}; clearTimeout(Q.timer); }
+}
+function setStatus(msg, type){ const el = document.getElementById('status'); el.textContent = msg; el.className = 'status' + (type ? ' ' + type : ''); }
+function setSync(msg, err, ok){ const el = document.getElementById('sync'); el.textContent = (ok ? '✓ ' : '') + msg; el.style.color = err ? 'var(--warn)' : ok ? 'var(--ok)' : ''; if (ok) setTimeout(() => { if (el.textContent === '✓ ' + msg) el.textContent = ''; }, 2500); }
+
+/* ---------- 確定 ---------- */
+function askConfirm(){
+  const items = collectItems();
+  if (!items.length) { dialog({ title: 'まだ入力がありません', text: '数えた本数を入力してから確定してください。', ok: 'OK' }); return; }
+  const t = totals();
+  const label = document.getElementById('month').selectedOptions[0].text;
+  dialog({
+    title: label + 'の棚卸しを確定しますか？',
+    text: '合計 ' + num(t.pieces) + '本 ／ ' + yen(t.amount) + '（税抜）' + (S.savedAt ? '\n前回確定した内容は上書きされます' : ''),
+    ok: '確定する', cancel: 'まだ入力する', onOk: doConfirm,
+  });
+}
+function collectItems(){
+  return Object.keys(S.values).filter(id => S.master.some(m => m.id === id) && hasValue(id))
+    .map(id => ({ id, bags: S.values[id].bags || '', loose: S.values[id].loose || '' }));
+}
+async function doConfirm(){
+  busy('確定しています…');
+  clearTimeout(Q.timer); Q.pending = {};
+  const btn = document.getElementById('btnSave'); btn.disabled = true;
+  try {
+    const r = await api('POST', null, { action: 'confirm', month: S.month, items: collectItems() });
+    S.hasDraft = false; S.savedAt = r.savedAt; S.prices = r.prices; S.priceError = '';
+    writeCache({ values: S.values, savedAt: S.savedAt, hasDraft: false });
+    setStatus('確定済み ' + r.savedAt.slice(11), 'ok');
+    const t = totals();
+    dialog({ done: true, title: '確定しました', text: num(t.pieces) + '本 ／ ' + yen(t.amount) + '（税抜）\n' + r.savedAt, ok: '結果を見る', onOk: () => setTab('result') });
+  } catch (e) {
+    dialog({ title: '確定できませんでした', text: e.message + '\n入力した内容は残っています。', ok: 'もう一度確定する', cancel: '閉じる', onOk: doConfirm });
+  } finally { btn.disabled = false; }
+}
+
+/* ---------- ダイアログ（スマホのブラウザで確実に出るよう自前で作る） ---------- */
+function dialog(o){
+  const m = document.getElementById('modal');
+  m.innerHTML = '<div class="overlay"><div class="dialog">' + (o.done ? '<div class="check">✓</div>' : '') +
+    '<h3>' + esc(o.title) + '</h3><p>' + esc(o.text || '') + '</p><div class="btns">' +
+    (o.cancel ? '<button class="btn ghost" id="dlgCancel">' + esc(o.cancel) + '</button>' : '') +
+    '<button class="btn" id="dlgOk">' + esc(o.ok || 'OK') + '</button></div></div></div>';
+  document.getElementById('dlgOk').onclick = () => { m.innerHTML = ''; if (o.onOk) o.onOk(); };
+  if (o.cancel) document.getElementById('dlgCancel').onclick = () => { m.innerHTML = ''; };
+}
+function busy(msg){
+  document.getElementById('modal').innerHTML = '<div class="overlay"><div class="dialog"><div class="spinner"></div><h3>' + esc(msg) + '</h3><p>そのままお待ちください</p></div></div>';
+}
+
+/* ---------- 報告用テキスト ---------- */
+function copyReport(){
+  const t = totals();
+  const label = document.getElementById('month').selectedOptions[0].text;
+  const lines = ['【ルモア 棚卸し結果 ' + label + '】'];
+  products(true).forEach((items, prod) => {
+    let p = 0, a = 0; items.forEach(m => { const c = calc(m); p += c.pieces; a += c.amount; });
+    if (p > 0) lines.push('・' + prod + '　' + num(p) + '本／' + yen(a));
+  });
+  lines.push('', '合計　' + num(t.pieces) + '本／' + yen(t.amount) + '（税抜）');
+  const text = lines.join('\n');
+  const done = () => toast('コピーしました');
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, () => fallbackCopy(text, done));
+  else fallbackCopy(text, done);
+}
+function fallbackCopy(text, cb){
+  const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', '');
+  ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); cb(); } catch (e) { dialog({ title: 'コピーできませんでした', text: text, ok: '閉じる' }); }
+  ta.remove();
+}
+
+/* ---------- 小物 ---------- */
+function hasValue(id){ const v = S.values[id]; return !!v && ((v.bags !== '' && v.bags != null) || (v.loose !== '' && v.loose != null)); }
+function toInt(x){ const n = parseInt(String(x == null ? '' : x), 10); return isNaN(n) ? 0 : n; }
+function norm(s){ return String(s == null ? '' : s).normalize('NFKC').replace(/\s/g, ''); }
+function num(n){ return Math.round(n).toLocaleString('ja-JP'); }
+function yen(n){ return '¥' + Math.round(n).toLocaleString('ja-JP'); }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
+function toast(msg){ const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 1800); }
+</script>
+</body>
+</html>
