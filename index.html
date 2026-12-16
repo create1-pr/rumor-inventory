@@ -113,7 +113,7 @@
 <main id="main"><div class="loading">読み込み中…</div></main>
 
 <div class="bar" id="bar">
-  <div class="tot">合計 <b id="totPieces">0本</b>　<b id="totAmount">¥0</b><span style="font-size:11px">（税抜）</span>
+  <div class="tot">合計 <b id="totPieces">0本</b>　<b id="totAmount">¥0</b><span style="font-size:11px">（税込）</span>
     <div class="status" id="status"></div></div>
   <button class="btn" id="btnSave">確定する</button>
 </div>
@@ -126,6 +126,8 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbxd1YpOCE6HGUOlUkfn8g_F
 
 const CAT_PULL = 'プルエクステ';
 const PER_BAG = 100;
+const TAX_RATE = 0.1; // 消費税：（商品＋為替チャージ）に掛ける
+function tax(n){ return Math.floor(n * (100 + TAX_RATE * 100) / 100 + 1e-6); } // 税込（円未満切り捨て）
 const CACHE_KEY = 'lumore_inv_cache_v2';
 const S = { master: [], prices: null, priceError: '', values: {}, savedAt: '', hasDraft: false, tab: 'input', month: '', vis: null, focusProd: null };
 const Q = { pending: {}, timer: null, sending: false };
@@ -308,25 +310,26 @@ function field(id, key, val, unit){
 function renderResult(){
   const t = totals();
   let h = '<div class="card big"><div>プルエクステ 合計</div><div class="n">' + num(t.pieces) + '本</div>' +
-    '<div>在庫金額（税抜） <b>' + yen(t.amount) + '</b></div></div>';
+    '<div>在庫金額（税込） <b>' + yen(tax(t.amount)) + '</b></div>' +
+    '<div style="font-size:13px;color:var(--sub);margin-top:2px">税抜 ' + yen(t.amount) + '／消費税 ' + yen(tax(t.amount) - Math.round(t.amount)) + '</div></div>';
   let any = false;
   products(true).forEach((items, prod) => {
     const rows = items.filter(m => calc(m).pieces > 0);
     if (!rows.length) return;
     any = true;
     let p = 0, a = 0; rows.forEach(m => { const c = calc(m); p += c.pieces; a += c.amount; });
-    h += '<div class="card"><div class="card-h"><b>' + esc(prod) + '</b><span>' + num(p) + '本 ／ ' + yen(a) + '</span></div>';
+    h += '<div class="card"><div class="card-h"><b>' + esc(prod) + '</b><span>' + num(p) + '本 ／ ' + yen(tax(a)) + '</span></div>';
     rows.forEach(m => {
       const v = S.values[m.id] || {}, c = calc(m);
       h += '<div class="res-line"><div><b>' + esc(m.color) + '</b>　<span style="color:var(--sub);font-size:12px">' +
         toInt(v.bags) + '袋＋' + toInt(v.loose) + '本</span></div><div class="r">' + num(c.pieces) + '本　' +
-        (c.noPrice ? '<span class="noprice">価格未設定</span>' : yen(c.amount)) + '</div></div>';
+        (c.noPrice ? '<span class="noprice">価格未設定</span>' : yen(tax(c.amount))) + '</div></div>';
     });
     h += '</div>';
   });
   if (!any) h += '<div class="empty">まだ入力がありません。</div>';
   if (S.prices) h += '<div class="meta">価格表 ' + esc(S.prices.updated) + ' 更新／為替チャージ ' + S.prices.rate.toLocaleString() +
-    '<br>1袋の単価＝卸価格＋為替チャージ（税抜）。確定した時点の価格で記録されます。</div>';
+    '<br>金額はすべて税込です。1袋＝（卸価格＋為替チャージ）×1.1。合計の消費税は税抜合計から計算するため、商品ごとの金額の足し算と数円ずれることがあります。<br>確定した時点の価格で記録されます。</div>';
   if (any) h += '<button class="btn ghost full" onclick="copyReport()">報告用テキストをコピー</button>';
   return h;
 }
@@ -394,16 +397,16 @@ function bindInputs(){
 function updateTotals(){
   const t = totals();
   document.getElementById('totPieces').textContent = num(t.pieces) + '本';
-  document.getElementById('totAmount').textContent = yen(t.amount);
+  document.getElementById('totAmount').textContent = yen(tax(t.amount));
   document.querySelectorAll('[data-sum]').forEach(el => {
     const m = S.master.find(x => x.id === el.dataset.sum); if (!m) return;
     const c = calc(m);
-    el.innerHTML = '<b>' + num(c.pieces) + '本</b>' + (c.noPrice ? '<span class="noprice">価格未設定</span>' : yen(c.amount));
+    el.innerHTML = '<b>' + num(c.pieces) + '本</b>' + (c.noPrice ? '<span class="noprice">価格未設定</span>' : yen(tax(c.amount)));
   });
   document.querySelectorAll('[data-sub]').forEach(el => {
     let p = 0, a = 0;
     S.master.filter(m => isShown(m) && m.product === el.dataset.sub).forEach(m => { const c = calc(m); p += c.pieces; a += c.amount; });
-    el.textContent = num(p) + '本 ／ ' + yen(a);
+    el.textContent = num(p) + '本 ／ ' + yen(tax(a)) + '（税込）';
   });
 }
 
@@ -452,7 +455,7 @@ function askConfirm(){
   const label = document.getElementById('month').selectedOptions[0].text;
   dialog({
     title: label + 'の棚卸しを確定しますか？',
-    text: '合計 ' + num(t.pieces) + '本 ／ ' + yen(t.amount) + '（税抜）' + (S.savedAt ? '\n前回確定した内容は上書きされます' : ''),
+    text: '合計 ' + num(t.pieces) + '本 ／ ' + yen(tax(t.amount)) + '（税込）' + (S.savedAt ? '\n前回確定した内容は上書きされます' : ''),
     ok: '確定する', cancel: 'まだ入力する', onOk: doConfirm,
   });
 }
@@ -470,7 +473,7 @@ async function doConfirm(){
     writeCache({ values: S.values, savedAt: S.savedAt, hasDraft: false });
     setStatus('確定済み ' + r.savedAt.slice(11), 'ok');
     const t = totals();
-    dialog({ done: true, title: '確定しました', text: num(t.pieces) + '本 ／ ' + yen(t.amount) + '（税抜）\n' + r.savedAt, ok: '結果を見る', onOk: () => setTab('result') });
+    dialog({ done: true, title: '確定しました', text: num(t.pieces) + '本 ／ ' + yen(tax(t.amount)) + '（税込）\n' + r.savedAt, ok: '結果を見る', onOk: () => setTab('result') });
   } catch (e) {
     dialog({ title: '確定できませんでした', text: e.message + '\n入力した内容は残っています。', ok: 'もう一度確定する', cancel: '閉じる', onOk: doConfirm });
   } finally { btn.disabled = false; }
@@ -497,9 +500,9 @@ function copyReport(){
   const lines = ['【ルモア 棚卸し結果 ' + label + '】'];
   products(true).forEach((items, prod) => {
     let p = 0, a = 0; items.forEach(m => { const c = calc(m); p += c.pieces; a += c.amount; });
-    if (p > 0) lines.push('・' + prod + '　' + num(p) + '本／' + yen(a));
+    if (p > 0) lines.push('・' + prod + '　' + num(p) + '本／' + yen(tax(a)));
   });
-  lines.push('', '合計　' + num(t.pieces) + '本／' + yen(t.amount) + '（税抜）');
+  lines.push('', '合計　' + num(t.pieces) + '本／' + yen(tax(t.amount)) + '（税込）', '（税抜 ' + yen(t.amount) + '）');
   const text = lines.join('\n');
   const done = () => toast('コピーしました');
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, () => fallbackCopy(text, done));
